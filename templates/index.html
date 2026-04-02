@@ -2,9 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Speech Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Speech Studio — Text to speech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  <p>Speech studio skeleton</p>
+  <div class="wrap">
+    <h1>Speech Studio</h1>
+    <p class="sub">Azure Speech — text to speech</p>
+
+    <section class="card">
+      <h2>Text → speech</h2>
+      <form id="tts-form">
+        <label for="text">Text</label>
+        <textarea id="text" name="text" placeholder="Type text to synthesize…" required></textarea>
+        <label for="voice">Voice</label>
+        <select id="voice" name="voice">
+          <option value="en-US-JennyNeural">English (US) — Jenny</option>
+          <option value="en-US-GuyNeural">English (US) — Guy</option>
+          <option value="en-GB-SoniaNeural">English (UK) — Sonia</option>
+          <option value="tr-TR-EmelNeural">Turkish — Emel</option>
+        </select>
+        <button type="submit">Generate audio</button>
+      </form>
+      <p id="tts-msg" class="err" hidden></p>
+      <audio id="player" controls hidden></audio>
+    </section>
+  </div>
+  <script>
+    const form = document.getElementById("tts-form");
+    const msg = document.getElementById("tts-msg");
+    const player = document.getElementById("player");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.hidden = true;
+      player.hidden = true;
+      const fd = new FormData(form);
+      const res = await fetch("/api/tts", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        msg.textContent = data.error || "Request failed";
+        msg.hidden = false;
+        return;
+      }
+      player.src = data.audio_url;
+      player.hidden = false;
+      player.play();
+    });
+  </script>
 </body>
 </html>
