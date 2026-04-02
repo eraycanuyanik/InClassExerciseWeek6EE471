@@ -2,9 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Speech Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Speech Studio — Speech to text</title>
+  <style>
+    body { font-family: system-ui; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+    .card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; }
+    #out { margin-top: 1rem; white-space: pre-wrap; }
+    .err { color: #c00; }
+  </style>
 </head>
 <body>
-  <p>Speech studio skeleton</p>
+  <h1>Speech Studio</h1>
+  <p>Azure Speech — speech to text</p>
+  <section class="card">
+    <h2>Speech → text</h2>
+    <form id="stt-form" enctype="multipart/form-data">
+      <label>
+        Audio file (WAV recommended)
+        <input type="file" name="audio" accept="audio/*" required />
+      </label>
+      <p><button type="submit">Transcribe</button></p>
+    </form>
+    <p id="msg" class="err" hidden></p>
+    <pre id="out"></pre>
+  </section>
+  <script>
+    const form = document.getElementById("stt-form");
+    const msg = document.getElementById("msg");
+    const out = document.getElementById("out");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.hidden = true;
+      out.textContent = "";
+      const fd = new FormData(form);
+      const res = await fetch("/api/stt", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        msg.textContent = data.error || "Failed";
+        msg.hidden = false;
+        return;
+      }
+      out.textContent = data.text || "";
+    });
+  </script>
 </body>
 </html>
