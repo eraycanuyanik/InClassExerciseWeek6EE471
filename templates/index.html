@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Speech Studio — Text to speech</title>
+  <title>Speech Studio</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
   <div class="wrap">
     <h1>Speech Studio</h1>
-    <p class="sub">Azure Speech — text to speech</p>
+    <p class="sub">Azure Speech — text ↔ speech (EE471)</p>
 
     <section class="card">
       <h2>Text → speech</h2>
@@ -28,16 +28,80 @@
       <p id="tts-msg" class="err" hidden></p>
       <audio id="player" controls hidden></audio>
     </section>
+
+    <section class="card">
+      <h2>Speech → text</h2>
+      <form id="stt-form" enctype="multipart/form-data">
+        <label for="stt-lang">Recognition language</label>
+        <select id="stt-lang" name="lang">
+          <option value="en-US">English (US)</option>
+          <option value="tr-TR">Turkish</option>
+          <option value="de-DE">German</option>
+        </select>
+        <label for="audio">Audio file (WAV recommended)</label>
+        <input id="audio" type="file" name="audio" accept="audio/*" required />
+        <button type="submit">Transcribe</button>
+      </form>
+      <p id="stt-msg" class="err" hidden></p>
+      <pre id="stt-out" class="transcript" hidden></pre>
+    </section>
+
+    <details class="card advanced">
+      <summary>Optional: translation, pronunciation, diarization note</summary>
+      <p class="optional-note">
+        Part 4 extensions — speech translation, pronunciation scoring, and guidance on diarization.
+      </p>
+      <h3>Speech → translated text</h3>
+      <form id="trl-form" enctype="multipart/form-data">
+        <label>Source language
+          <select name="source_lang">
+            <option value="en-US">English (US)</option>
+            <option value="tr-TR">Turkish</option>
+          </select>
+        </label>
+        <label>Target language code
+          <select name="target_lang">
+            <option value="tr">tr (Turkish)</option>
+            <option value="en">en (English)</option>
+            <option value="de">de (German)</option>
+          </select>
+        </label>
+        <label>Audio <input type="file" name="audio" accept="audio/*" required /></label>
+        <button type="submit">Translate</button>
+      </form>
+      <p id="trl-msg" class="err" hidden></p>
+      <pre id="trl-out" class="transcript" hidden></pre>
+
+      <h3>Pronunciation assessment</h3>
+      <form id="pron-form" enctype="multipart/form-data">
+        <label>Reference sentence
+          <input type="text" name="reference" placeholder="Exact phrase to match" required />
+        </label>
+        <label>Language
+          <select name="lang">
+            <option value="en-US">en-US</option>
+            <option value="tr-TR">tr-TR</option>
+          </select>
+        </label>
+        <label>Your recording <input type="file" name="audio" accept="audio/*" required /></label>
+        <button type="submit">Score</button>
+      </form>
+      <p id="pron-msg" class="err" hidden></p>
+      <pre id="pron-out" class="transcript" hidden></pre>
+
+      <h3>Diarization</h3>
+      <p class="optional-note" id="dia-note"></p>
+      <button type="button" id="dia-btn">Load note from API</button>
+    </details>
   </div>
   <script>
-    const form = document.getElementById("tts-form");
-    const msg = document.getElementById("tts-msg");
-    const player = document.getElementById("player");
-    form.addEventListener("submit", async (e) => {
+    document.getElementById("tts-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const msg = document.getElementById("tts-msg");
+      const player = document.getElementById("player");
       msg.hidden = true;
       player.hidden = true;
-      const fd = new FormData(form);
+      const fd = new FormData(e.target);
       const res = await fetch("/api/tts", { method: "POST", body: fd });
       const data = await res.json();
       if (!data.ok) {
@@ -48,6 +112,76 @@
       player.src = data.audio_url;
       player.hidden = false;
       player.play();
+    });
+
+    document.getElementById("stt-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("stt-msg");
+      const out = document.getElementById("stt-out");
+      msg.hidden = true;
+      out.hidden = true;
+      out.textContent = "";
+      const fd = new FormData(e.target);
+      const res = await fetch("/api/stt", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        msg.textContent = data.error || "Failed";
+        msg.hidden = false;
+        return;
+      }
+      out.textContent = data.text || "";
+      out.hidden = false;
+    });
+
+    document.getElementById("trl-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("trl-msg");
+      const out = document.getElementById("trl-out");
+      msg.hidden = true;
+      out.hidden = true;
+      const fd = new FormData(e.target);
+      const res = await fetch("/api/speech-translate", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        msg.textContent = data.error || "Failed";
+        msg.hidden = false;
+        return;
+      }
+      out.textContent = data.text || "";
+      out.hidden = false;
+    });
+
+    document.getElementById("pron-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("pron-msg");
+      const out = document.getElementById("pron-out");
+      msg.hidden = true;
+      out.hidden = true;
+      const fd = new FormData(e.target);
+      const res = await fetch("/api/pronunciation", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        msg.textContent = data.error || "Failed";
+        msg.hidden = false;
+        return;
+      }
+      out.textContent = JSON.stringify(
+        {
+          accuracy: data.accuracy,
+          fluency: data.fluency,
+          completeness: data.completeness,
+          pronunciation: data.pronunciation,
+        },
+        null,
+        2
+      );
+      out.hidden = false;
+    });
+
+    document.getElementById("dia-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/diarization-note");
+      const data = await res.json();
+      document.getElementById("dia-note").textContent = data.message || "";
     });
   </script>
 </body>

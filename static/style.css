@@ -13,8 +13,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: system-ui, sans-serif;
-  background: var(--bg);
+  font-family: "DM Sans", system-ui, sans-serif;
+  background: radial-gradient(ellipse 120% 80% at 50% -20%, #1e3a5f 0%, var(--bg) 55%);
   color: var(--text);
   line-height: 1.5;
 }
@@ -22,17 +22,19 @@ body {
 .wrap {
   max-width: 720px;
   margin: 0 auto;
-  padding: 2rem 1.25rem;
+  padding: 2rem 1.25rem 4rem;
 }
 
 h1 {
   font-weight: 700;
   font-size: 1.75rem;
+  letter-spacing: -0.02em;
   margin: 0 0 0.25rem;
 }
 
 .sub {
   color: var(--muted);
+  font-size: 0.95rem;
   margin: 0 0 2rem;
 }
 
@@ -40,13 +42,27 @@ h1 {
   background: var(--card);
   border-radius: 12px;
   padding: 1.5rem;
+  margin-bottom: 1.5rem;
   border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.card.advanced summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .card h2 {
   font-size: 1.1rem;
   margin: 0 0 1rem;
   color: var(--accent);
+}
+
+.card h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.75rem;
+  color: var(--text);
 }
 
 label {
@@ -57,7 +73,9 @@ label {
 }
 
 textarea,
-select {
+input[type="file"],
+select,
+input[type="text"] {
   width: 100%;
   margin-bottom: 1rem;
 }
@@ -65,6 +83,16 @@ select {
 textarea {
   min-height: 120px;
   padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+input[type="text"] {
+  padding: 0.6rem 0.75rem;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.25);
@@ -83,20 +111,47 @@ select {
 
 button {
   cursor: pointer;
-  background: #2563eb;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #fff;
   border: none;
   padding: 0.65rem 1.25rem;
   border-radius: 8px;
   font-weight: 600;
+  font-size: 0.95rem;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .err {
   color: #f87171;
+  font-size: 0.9rem;
   margin-top: 0.75rem;
 }
 
 audio {
   width: 100%;
   margin-top: 1rem;
+}
+
+pre.transcript {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 1rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  margin: 0.75rem 0 0;
+}
+
+.optional-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0.5rem 0 1rem;
 }
