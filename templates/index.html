@@ -38,9 +38,15 @@
           <option value="tr-TR">Turkish</option>
           <option value="de-DE">German</option>
         </select>
-        <label for="audio">Audio file (WAV recommended)</label>
-        <input id="audio" type="file" name="audio" accept="audio/*" required />
-        <button type="submit">Transcribe</button>
+        <label for="audio">Audio file (WAV, MP3, WebM, OGG)</label>
+        <input id="audio" type="file" name="audio" accept="audio/*" />
+        <p class="optional-note">Or record from your microphone:</p>
+        <div class="rec-row">
+          <button type="button" id="stt-rec-start">Start recording</button>
+          <button type="button" id="stt-rec-stop" disabled>Stop &amp; transcribe</button>
+          <span id="stt-rec-status" class="optional-note"></span>
+        </div>
+        <button type="submit" id="stt-submit-file">Transcribe file</button>
       </form>
       <p id="stt-msg" class="err" hidden></p>
       <pre id="stt-out" class="transcript" hidden></pre>
@@ -114,15 +120,13 @@
       player.play();
     });
 
-    document.getElementById("stt-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
+    async function postStt(formData) {
       const msg = document.getElementById("stt-msg");
       const out = document.getElementById("stt-out");
       msg.hidden = true;
       out.hidden = true;
       out.textContent = "";
-      const fd = new FormData(e.target);
-      const res = await fetch("/api/stt", { method: "POST", body: fd });
+      const res = await fetch("/api/stt", { method: "POST", body: formData });
       const data = await res.json();
       if (!data.ok) {
         msg.textContent = data.error || "Failed";
@@ -131,6 +135,66 @@
       }
       out.textContent = data.text || "";
       out.hidden = false;
+    }
+
+    document.getElementById("stt-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("audio").files[0];
+      if (!file) {
+        const msg = document.getElementById("stt-msg");
+        msg.textContent = "Choose an audio file or use the microphone.";
+        msg.hidden = false;
+        return;
+      }
+      const fd = new FormData(e.target);
+      await postStt(fd);
+    });
+
+    let sttMediaRecorder = null;
+    let sttChunks = [];
+    const sttRecStart = document.getElementById("stt-rec-start");
+    const sttRecStop = document.getElementById("stt-rec-stop");
+    const sttRecStatus = document.getElementById("stt-rec-status");
+
+    sttRecStart.addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        document.getElementById("stt-msg").textContent = "Microphone not supported in this browser.";
+        document.getElementById("stt-msg").hidden = false;
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      sttChunks = [];
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "audio/webm";
+      sttMediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+      sttMediaRecorder.ondataavailable = (ev) => {
+        if (ev.data.size) sttChunks.push(ev.data);
+      };
+      sttMediaRecorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+      };
+      sttMediaRecorder.start();
+      sttRecStart.disabled = true;
+      sttRecStop.disabled = false;
+      sttRecStatus.textContent = "Recording…";
+    });
+
+    sttRecStop.addEventListener("click", async () => {
+      if (!sttMediaRecorder || sttMediaRecorder.state === "inactive") return;
+      sttRecStatus.textContent = "Processing…";
+      await new Promise((resolve) => {
+        sttMediaRecorder.addEventListener("stop", resolve, { once: true });
+        sttMediaRecorder.stop();
+      });
+      sttRecStart.disabled = false;
+      sttRecStop.disabled = true;
+      const blob = new Blob(sttChunks, { type: sttMediaRecorder.mimeType || "audio/webm" });
+      const fd = new FormData();
+      fd.append("audio", blob, "recording.webm");
+      fd.append("lang", document.getElementById("stt-lang").value);
+      await postStt(fd);
+      sttRecStatus.textContent = "";
     });
 
     document.getElementById("trl-form").addEventListener("submit", async (e) => {
