@@ -1,7 +1,10 @@
 """EE471 Speech Studio — Azure Speech (text-to-speech + speech-to-text)."""
 import os
+import shutil
+import subprocess
 import uuid
 from pathlib import Path
+from typing import Optional
 
 import azure.cognitiveservices.speech as speechsdk
 from dotenv import load_dotenv
@@ -9,11 +12,79 @@ from flask import Flask, render_template, request, send_file, url_for
 
 load_dotenv()
 
+# Quieter native logs on macOS (harmless "GetCallStack not implemented" noise).
+os.environ.setdefault("SPEECHSDK_LOG_SEVERITY", "0")
+
 app = Flask(__name__)
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs"
 UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
 OUTPUT_DIR.mkdir(exist_ok=True)
 UPLOAD_DIR.mkdir(exist_ok=True)
+
+
+def _ffmpeg_to_wav_16k_mono(src: Path) -> Path:
+    """Convert arbitrary audio to 16 kHz mono PCM WAV for the Speech SDK."""
+    dst = UPLOAD_DIR / f"conv_{uuid.uuid4().hex}.wav"
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-i",
+                str(src),
+                "-acodec",
+                "pcm_s16le",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                str(dst),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as e:
+        raise RuntimeError(
+            "ffmpeg is not installed. Install it (e.g. `brew install ffmpeg`) "
+            "to use microphone WebM/MP3/OGG uploads, or upload a .wav file."
+        ) from e
+    except subprocess.CalledProcessError as e:
+        msg = (e.stderr or e.stdout or "").strip() or str(e)
+        raise RuntimeError(f"Audio conversion failed: {msg}") from e
+    return dst
+
+
+def _cleanup_audio_files(save_path: Path, wav_path: Optional[Path]) -> None:
+    try:
+        save_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    if wav_path is not None and wav_path != save_path:
+        try:
+            wav_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _wav_for_recognition(upload_path: Path) -> Path:
+    """
+    The file-based recognizer expects RIFF WAV (PCM). Browser MediaRecorder
+    sends WebM/Opus — not a WAV header — which triggers SPXERR_INVALID_HEADER.
+    """
+    ext = upload_path.suffix.lower()
+    if ext == ".wav":
+        return upload_path
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError(
+            "Install ffmpeg to process WebM/MP3/OGG (e.g. `brew install ffmpeg`), "
+            "or upload 16 kHz mono PCM .wav."
+        )
+    return _ffmpeg_to_wav_16k_mono(upload_path)
 
 
 def _speech_config():
@@ -92,18 +163,16 @@ def speech_to_text():
     save_path = UPLOAD_DIR / f"up_{uuid.uuid4().hex}{ext}"
     f.save(save_path)
 
+    wav_path = None
     try:
+        wav_path = _wav_for_recognition(save_path)
         cfg = _speech_config()
         cfg.speech_recognition_language = lang
-        audio_cfg = speechsdk.audio.AudioConfig(filename=str(save_path))
+        audio_cfg = speechsdk.audio.AudioConfig(filename=str(wav_path))
         recognizer = speechsdk.SpeechRecognizer(
             speech_config=cfg, audio_config=audio_cfg
         )
         result = recognizer.recognize_once_async().get()
-        try:
-            save_path.unlink(missing_ok=True)
-        except OSError:
-            pass
         if result.reason == speechsdk.ResultReason.RecognizedSpeech:
             return {"ok": True, "text": result.text}
         if result.reason == speechsdk.ResultReason.NoMatch:
@@ -118,6 +187,8 @@ def speech_to_text():
         return {"ok": False, "error": str(e)}, 500
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}, 500
+    finally:
+        _cleanup_audio_files(save_path, wav_path)
 
 
 @app.route("/api/speech-translate", methods=["POST"])
@@ -137,17 +208,15 @@ def speech_translate():
     save_path = UPLOAD_DIR / f"trl_{uuid.uuid4().hex}{ext}"
     f.save(save_path)
 
+    wav_path = None
     try:
+        wav_path = _wav_for_recognition(save_path)
         tcfg = _translation_config(source, target)
-        audio_cfg = speechsdk.audio.AudioConfig(filename=str(save_path))
+        audio_cfg = speechsdk.audio.AudioConfig(filename=str(wav_path))
         recognizer = speechsdk.translation.TranslationRecognizer(
             translation_config=tcfg, audio_config=audio_cfg
         )
         result = recognizer.recognize_once_async().get()
-        try:
-            save_path.unlink(missing_ok=True)
-        except OSError:
-            pass
         if result.reason == speechsdk.ResultReason.TranslatedSpeech:
             text = result.translations.get(target, "")
             return {"ok": True, "text": text, "language": target}
@@ -163,6 +232,8 @@ def speech_translate():
         return {"ok": False, "error": str(e)}, 500
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}, 500
+    finally:
+        _cleanup_audio_files(save_path, wav_path)
 
 
 @app.route("/api/pronunciation", methods=["POST"])
@@ -182,10 +253,12 @@ def pronunciation_assessment():
     save_path = UPLOAD_DIR / f"pron_{uuid.uuid4().hex}{ext}"
     f.save(save_path)
 
+    wav_path = None
     try:
+        wav_path = _wav_for_recognition(save_path)
         cfg = _speech_config()
         cfg.speech_recognition_language = lang
-        audio_cfg = speechsdk.audio.AudioConfig(filename=str(save_path))
+        audio_cfg = speechsdk.audio.AudioConfig(filename=str(wav_path))
         recognizer = speechsdk.SpeechRecognizer(
             speech_config=cfg, audio_config=audio_cfg
         )
@@ -197,10 +270,6 @@ def pronunciation_assessment():
         )
         pa.apply_to(recognizer)
         result = recognizer.recognize_once_async().get()
-        try:
-            save_path.unlink(missing_ok=True)
-        except OSError:
-            pass
         if result.reason != speechsdk.ResultReason.RecognizedSpeech:
             err = (
                 result.cancellation_details.error_details
@@ -220,6 +289,8 @@ def pronunciation_assessment():
         return {"ok": False, "error": str(e)}, 500
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}, 500
+    finally:
+        _cleanup_audio_files(save_path, wav_path)
 
 
 @app.route("/api/diarization-note", methods=["GET"])

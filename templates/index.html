@@ -3,167 +3,284 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Speech Studio</title>
+  <title>Azure Speech Services</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  <div class="wrap">
-    <h1>Speech Studio</h1>
-    <p class="sub">Azure Speech — text ↔ speech (EE471)</p>
+  <div class="page">
+    <div class="shell-card">
+      <header class="app-header">
+        <i class="fa-solid fa-microphone" aria-hidden="true"></i>
+        <div>
+          <h1>Azure Speech Services</h1>
+          <p class="subtitle">Text-to-Speech &amp; Speech-to-Text powered by Azure Cognitive Services</p>
+        </div>
+      </header>
 
-    <section class="card">
-      <h2>Text → speech</h2>
-      <form id="tts-form">
-        <label for="text">Text</label>
-        <textarea id="text" name="text" placeholder="Type text to synthesize…" required></textarea>
-        <label for="voice">Voice</label>
-        <select id="voice" name="voice">
-          <option value="en-US-JennyNeural">English (US) — Jenny</option>
-          <option value="en-US-GuyNeural">English (US) — Guy</option>
-          <option value="en-GB-SoniaNeural">English (UK) — Sonia</option>
-          <option value="tr-TR-EmelNeural">Turkish — Emel</option>
-        </select>
-        <button type="submit">Generate audio</button>
-      </form>
-      <p id="tts-msg" class="err" hidden></p>
-      <audio id="player" controls hidden></audio>
-    </section>
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab active" id="tab-tts" role="tab" aria-selected="true" data-panel="panel-tts">Text to Speech</button>
+        <button type="button" class="tab" id="tab-stt" role="tab" aria-selected="false" data-panel="panel-stt">Speech to Text</button>
+      </nav>
 
-    <section class="card">
-      <h2>Speech → text</h2>
-      <form id="stt-form" enctype="multipart/form-data">
-        <label for="stt-lang">Recognition language</label>
-        <select id="stt-lang" name="lang">
+      <!-- Text to Speech -->
+      <div id="panel-tts" class="tab-panel active" role="tabpanel">
+        <p class="section-title"><i class="fa-solid fa-microphone" aria-hidden="true"></i> Text-to-Speech</p>
+        <p class="micro-hint">Powered by Azure Cognitive Services</p>
+
+        <form id="tts-form">
+          <label class="field-label" for="text">Enter text to convert to speech:</label>
+          <textarea class="input-text" id="text" name="text" placeholder="Hello, EE471 class" required>Hello, EE471 class</textarea>
+          <label class="field-label" for="voice">Voice</label>
+          <select class="input-select" id="voice" name="voice">
+            <option value="en-US-JennyNeural">English (US) — Jenny</option>
+            <option value="en-US-GuyNeural">English (US) — Guy</option>
+            <option value="en-GB-SoniaNeural">English (UK) — Sonia</option>
+            <option value="tr-TR-EmelNeural">Turkish — Emel</option>
+          </select>
+          <div class="row-actions">
+            <button type="submit" class="btn btn-primary" id="tts-submit"><i class="fa-solid fa-volume-high" aria-hidden="true"></i> Synthesize Speech</button>
+            <button type="button" class="btn btn-secondary" id="tts-clear"><i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear</button>
+          </div>
+        </form>
+
+        <div id="tts-loading" class="loading-banner" hidden role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Generating speech…</span>
+        </div>
+
+        <div id="tts-alert-success" class="alert alert-success" role="status">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>Speech synthesized successfully!</span>
+        </div>
+        <div id="tts-alert-error" class="alert alert-error" role="alert"></div>
+
+        <div id="tts-output-section" class="hidden">
+          <div class="box-audio">
+            <h3>Generated Audio:</h3>
+            <audio id="player" controls></audio>
+            <a id="tts-download" class="btn btn-download" href="#" download="speech.wav"><i class="fa-solid fa-download" aria-hidden="true"></i> Download Audio</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Speech to Text -->
+      <div id="panel-stt" class="tab-panel" role="tabpanel">
+        <label class="field-label" for="stt-lang">Recognition language</label>
+        <select class="input-select" id="stt-lang" name="lang">
           <option value="en-US">English (US)</option>
           <option value="tr-TR">Turkish</option>
           <option value="de-DE">German</option>
         </select>
-        <label for="audio">Audio file (WAV, MP3, WebM, OGG)</label>
-        <input id="audio" type="file" name="audio" accept="audio/*" />
-        <p class="optional-note">Or record from your microphone:</p>
-        <div class="rec-row">
-          <button type="button" id="stt-rec-start">Start recording</button>
-          <button type="button" id="stt-rec-stop" disabled>Stop &amp; transcribe</button>
-          <span id="stt-rec-status" class="optional-note"></span>
-        </div>
-        <button type="submit" id="stt-submit-file">Transcribe file</button>
-      </form>
-      <p id="stt-msg" class="err" hidden></p>
-      <pre id="stt-out" class="transcript" hidden></pre>
-    </section>
 
-    <details class="card advanced">
-      <summary>Optional: translation, pronunciation, diarization note</summary>
-      <p class="optional-note">
-        Part 4 extensions — speech translation, pronunciation scoring, and guidance on diarization.
-      </p>
+        <label class="field-label">Record or upload audio to convert to text:</label>
+        <div class="rec-row">
+          <button type="button" class="btn btn-primary" id="stt-rec-start"><i class="fa-solid fa-microphone" aria-hidden="true"></i> Start Recording</button>
+          <button type="button" class="btn btn-danger-solid" id="stt-rec-stop" disabled><i class="fa-solid fa-stop" aria-hidden="true"></i> Stop Recording</button>
+        </div>
+        <div class="file-row">
+          <input id="audio" type="file" name="audio" accept="audio/*" />
+        </div>
+
+        <div id="stt-alert-recording" class="alert alert-recording">
+          <span class="pulse" aria-hidden="true"></span>
+          <span>Recording…</span>
+        </div>
+
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary" id="stt-transcribe"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Transcribe Audio</button>
+          <button type="button" class="btn btn-secondary" id="stt-clear"><i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear</button>
+        </div>
+
+        <div id="stt-loading" class="loading-banner" hidden role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Analyzing speech…</span>
+        </div>
+
+        <div id="stt-alert-success" class="alert alert-success" role="status">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>Audio transcribed successfully!</span>
+        </div>
+        <div id="stt-alert-error" class="alert alert-error" role="alert"></div>
+
+        <div class="box-transcript" id="stt-transcript-box">
+          <h3>Transcription:</h3>
+          <textarea id="stt-out" readonly placeholder="Transcribed text will appear here…"></textarea>
+          <button type="button" class="btn btn-primary" id="stt-copy"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy Text</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="shell-card optional-advanced" style="margin-top: 1.25rem; box-shadow: 0 0 0 2px #adb5bd;">
+      <summary>Optional: translation, pronunciation, diarization</summary>
+      <p class="micro-hint">Part 4 extensions — same API as before.</p>
       <h3>Speech → translated text</h3>
       <form id="trl-form" enctype="multipart/form-data">
-        <label>Source language
-          <select name="source_lang">
-            <option value="en-US">English (US)</option>
-            <option value="tr-TR">Turkish</option>
-          </select>
-        </label>
-        <label>Target language code
-          <select name="target_lang">
-            <option value="tr">tr (Turkish)</option>
-            <option value="en">en (English)</option>
-            <option value="de">de (German)</option>
-          </select>
-        </label>
-        <label>Audio <input type="file" name="audio" accept="audio/*" required /></label>
-        <button type="submit">Translate</button>
+        <label class="field-label">Source language</label>
+        <select class="input-select" name="source_lang">
+          <option value="en-US">English (US)</option>
+          <option value="tr-TR">Turkish</option>
+        </select>
+        <label class="field-label">Target language</label>
+        <select class="input-select" name="target_lang">
+          <option value="tr">Turkish</option>
+          <option value="en">English</option>
+          <option value="de">German</option>
+        </select>
+        <label class="field-label">Audio file</label>
+        <input type="file" name="audio" accept="audio/*" required />
+        <div class="row-actions">
+          <button type="submit" class="btn btn-primary" id="trl-submit">Translate</button>
+        </div>
+        <div id="trl-loading" class="loading-banner" hidden role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Translating…</span>
+        </div>
       </form>
-      <p id="trl-msg" class="err" hidden></p>
-      <pre id="trl-out" class="transcript" hidden></pre>
+      <p id="trl-msg" class="alert alert-error show" style="display: none;"></p>
+      <pre id="trl-out" style="white-space: pre-wrap; background: #f8f9fa; padding: 0.75rem; border-radius: 8px; display: none;"></pre>
 
       <h3>Pronunciation assessment</h3>
       <form id="pron-form" enctype="multipart/form-data">
-        <label>Reference sentence
-          <input type="text" name="reference" placeholder="Exact phrase to match" required />
-        </label>
-        <label>Language
-          <select name="lang">
-            <option value="en-US">en-US</option>
-            <option value="tr-TR">tr-TR</option>
-          </select>
-        </label>
-        <label>Your recording <input type="file" name="audio" accept="audio/*" required /></label>
-        <button type="submit">Score</button>
+        <label class="field-label">Reference sentence</label>
+        <input class="input-text" type="text" name="reference" placeholder="Exact phrase to match" required />
+        <label class="field-label">Language</label>
+        <select class="input-select" name="lang">
+          <option value="en-US">en-US</option>
+          <option value="tr-TR">tr-TR</option>
+        </select>
+        <label class="field-label">Your recording</label>
+        <input type="file" name="audio" accept="audio/*" required />
+        <div class="row-actions">
+          <button type="submit" class="btn btn-primary" id="pron-submit">Score</button>
+        </div>
+        <div id="pron-loading" class="loading-banner" hidden role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Assessing pronunciation…</span>
+        </div>
       </form>
-      <p id="pron-msg" class="err" hidden></p>
-      <pre id="pron-out" class="transcript" hidden></pre>
+      <p id="pron-msg" class="alert alert-error show" style="display: none;"></p>
+      <pre id="pron-out" style="white-space: pre-wrap; background: #f8f9fa; padding: 0.75rem; border-radius: 8px; display: none;"></pre>
 
       <h3>Diarization</h3>
-      <p class="optional-note" id="dia-note"></p>
-      <button type="button" id="dia-btn">Load note from API</button>
+      <p class="micro-hint" id="dia-note"></p>
+      <button type="button" class="btn btn-secondary" id="dia-btn">Load note from API</button>
     </details>
   </div>
-  <script>
-    document.getElementById("tts-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("tts-msg");
-      const player = document.getElementById("player");
-      msg.hidden = true;
-      player.hidden = true;
-      const fd = new FormData(e.target);
-      const res = await fetch("/api/tts", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!data.ok) {
-        msg.textContent = data.error || "Request failed";
-        msg.hidden = false;
-        return;
-      }
-      player.src = data.audio_url;
-      player.hidden = false;
-      player.play();
-    });
 
-    async function postStt(formData) {
-      const msg = document.getElementById("stt-msg");
-      const out = document.getElementById("stt-out");
-      msg.hidden = true;
-      out.hidden = true;
-      out.textContent = "";
-      const res = await fetch("/api/stt", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!data.ok) {
-        msg.textContent = data.error || "Failed";
-        msg.hidden = false;
-        return;
-      }
-      out.textContent = data.text || "";
-      out.hidden = false;
+  <script>
+    function showEl(el, on) {
+      if (!el) return;
+      if (on) el.classList.add("show");
+      else el.classList.remove("show");
     }
 
-    document.getElementById("stt-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const file = document.getElementById("audio").files[0];
-      if (!file) {
-        const msg = document.getElementById("stt-msg");
-        msg.textContent = "Choose an audio file or use the microphone.";
-        msg.hidden = false;
-        return;
-      }
-      const fd = new FormData(e.target);
-      await postStt(fd);
+    /* Tabs */
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-panel");
+        document.querySelectorAll(".tab").forEach((t) => {
+          t.classList.toggle("active", t === btn);
+          t.setAttribute("aria-selected", t === btn ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === id);
+        });
+      });
     });
+
+    /* TTS */
+    const ttsAlertOk = document.getElementById("tts-alert-success");
+    const ttsAlertErr = document.getElementById("tts-alert-error");
+    const ttsOutput = document.getElementById("tts-output-section");
+    const player = document.getElementById("player");
+    const ttsDownload = document.getElementById("tts-download");
+
+    function hideTtsAlerts() {
+      showEl(ttsAlertOk, false);
+      ttsAlertErr.textContent = "";
+      showEl(ttsAlertErr, false);
+    }
+
+    function setTtsLoading(on) {
+      const banner = document.getElementById("tts-loading");
+      const submit = document.getElementById("tts-submit");
+      const clearBtn = document.getElementById("tts-clear");
+      banner.hidden = !on;
+      submit.disabled = on;
+      clearBtn.disabled = on;
+      document.getElementById("voice").disabled = on;
+      document.getElementById("text").disabled = on;
+      submit.setAttribute("aria-busy", on ? "true" : "false");
+    }
+
+    document.getElementById("tts-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideTtsAlerts();
+      ttsOutput.classList.add("hidden");
+      setTtsLoading(true);
+      try {
+        const fd = new FormData(e.target);
+        const res = await fetch("/api/tts", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          ttsAlertErr.textContent = data.error || "Request failed";
+          showEl(ttsAlertErr, true);
+          return;
+        }
+        const url = data.audio_url.startsWith("http") ? data.audio_url : window.location.origin + data.audio_url;
+        player.src = url;
+        ttsDownload.href = url;
+        ttsDownload.setAttribute("download", "speech.wav");
+        ttsOutput.classList.remove("hidden");
+        showEl(ttsAlertOk, true);
+        player.play().catch(() => {});
+      } finally {
+        setTtsLoading(false);
+      }
+    });
+
+    document.getElementById("tts-clear").addEventListener("click", () => {
+      document.getElementById("text").value = "";
+      hideTtsAlerts();
+      ttsOutput.classList.add("hidden");
+      player.removeAttribute("src");
+      ttsDownload.removeAttribute("href");
+    });
+
+    /* STT */
+    const sttAlertOk = document.getElementById("stt-alert-success");
+    const sttAlertErr = document.getElementById("stt-alert-error");
+    const sttAlertRec = document.getElementById("stt-alert-recording");
+    const sttOut = document.getElementById("stt-out");
+    const sttTranscriptBox = document.getElementById("stt-transcript-box");
+
+    function hideSttAlerts() {
+      showEl(sttAlertOk, false);
+      sttAlertErr.textContent = "";
+      showEl(sttAlertErr, false);
+    }
 
     let sttMediaRecorder = null;
     let sttChunks = [];
-    const sttRecStart = document.getElementById("stt-rec-start");
-    const sttRecStop = document.getElementById("stt-rec-stop");
-    const sttRecStatus = document.getElementById("stt-rec-status");
+    let sttRecordedBlob = null;
 
-    sttRecStart.addEventListener("click", async () => {
+    document.getElementById("audio").addEventListener("change", () => {
+      sttRecordedBlob = null;
+    });
+
+    document.getElementById("stt-rec-start").addEventListener("click", async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        document.getElementById("stt-msg").textContent = "Microphone not supported in this browser.";
-        document.getElementById("stt-msg").hidden = false;
+        sttAlertErr.textContent = "Microphone not supported in this browser.";
+        showEl(sttAlertErr, true);
         return;
       }
+      hideSttAlerts();
+      showEl(sttAlertOk, false);
+      document.getElementById("audio").value = "";
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       sttChunks = [];
+      sttRecordedBlob = null;
       const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
         : "audio/webm";
@@ -175,71 +292,150 @@
         stream.getTracks().forEach((t) => t.stop());
       };
       sttMediaRecorder.start();
-      sttRecStart.disabled = true;
-      sttRecStop.disabled = false;
-      sttRecStatus.textContent = "Recording…";
+      document.getElementById("stt-rec-start").disabled = true;
+      document.getElementById("stt-rec-stop").disabled = false;
+      sttAlertRec.classList.add("show");
     });
 
-    sttRecStop.addEventListener("click", async () => {
+    document.getElementById("stt-rec-stop").addEventListener("click", async () => {
       if (!sttMediaRecorder || sttMediaRecorder.state === "inactive") return;
-      sttRecStatus.textContent = "Processing…";
       await new Promise((resolve) => {
         sttMediaRecorder.addEventListener("stop", resolve, { once: true });
         sttMediaRecorder.stop();
       });
-      sttRecStart.disabled = false;
-      sttRecStop.disabled = true;
-      const blob = new Blob(sttChunks, { type: sttMediaRecorder.mimeType || "audio/webm" });
-      const fd = new FormData();
-      fd.append("audio", blob, "recording.webm");
-      fd.append("lang", document.getElementById("stt-lang").value);
-      await postStt(fd);
-      sttRecStatus.textContent = "";
+      document.getElementById("stt-rec-start").disabled = false;
+      document.getElementById("stt-rec-stop").disabled = true;
+      sttAlertRec.classList.remove("show");
+      sttRecordedBlob = new Blob(sttChunks, { type: sttMediaRecorder.mimeType || "audio/webm" });
     });
 
+    function setSttLoading(on) {
+      const banner = document.getElementById("stt-loading");
+      banner.hidden = !on;
+      document.getElementById("stt-transcribe").disabled = on;
+      document.getElementById("stt-clear").disabled = on;
+      document.getElementById("stt-lang").disabled = on;
+      document.getElementById("audio").disabled = on;
+      sttTranscriptBox.classList.toggle("is-loading", on);
+      document.getElementById("stt-transcribe").setAttribute("aria-busy", on ? "true" : "false");
+    }
+
+    async function runStt() {
+      hideSttAlerts();
+      showEl(sttAlertOk, false);
+      const lang = document.getElementById("stt-lang").value;
+      let fd = new FormData();
+
+      if (sttRecordedBlob && sttRecordedBlob.size > 0) {
+        fd.append("audio", sttRecordedBlob, "recording.webm");
+        fd.append("lang", lang);
+      } else {
+        const file = document.getElementById("audio").files[0];
+        if (!file) {
+          sttAlertErr.textContent = "Record audio or choose a file first.";
+          showEl(sttAlertErr, true);
+          return;
+        }
+        fd.append("audio", file);
+        fd.append("lang", lang);
+      }
+
+      setSttLoading(true);
+      try {
+        const res = await fetch("/api/stt", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          sttAlertErr.textContent = data.error || "Failed";
+          showEl(sttAlertErr, true);
+          return;
+        }
+        sttOut.value = data.text || "";
+        showEl(sttAlertOk, true);
+      } finally {
+        setSttLoading(false);
+      }
+    }
+
+    document.getElementById("stt-transcribe").addEventListener("click", () => {
+      runStt();
+    });
+
+    document.getElementById("stt-clear").addEventListener("click", () => {
+      document.getElementById("audio").value = "";
+      sttRecordedBlob = null;
+      sttOut.value = "";
+      hideSttAlerts();
+      showEl(sttAlertOk, false);
+    });
+
+    document.getElementById("stt-copy").addEventListener("click", async () => {
+      const t = sttOut.value;
+      if (!t) return;
+      try {
+        await navigator.clipboard.writeText(t);
+      } catch {
+        sttOut.select();
+        document.execCommand("copy");
+      }
+    });
+
+    /* Optional forms */
     document.getElementById("trl-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const msg = document.getElementById("trl-msg");
       const out = document.getElementById("trl-out");
-      msg.hidden = true;
-      out.hidden = true;
-      const fd = new FormData(e.target);
-      const res = await fetch("/api/speech-translate", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!data.ok) {
-        msg.textContent = data.error || "Failed";
-        msg.hidden = false;
-        return;
+      const loading = document.getElementById("trl-loading");
+      const submit = document.getElementById("trl-submit");
+      msg.style.display = "none";
+      out.style.display = "none";
+      loading.hidden = false;
+      submit.disabled = true;
+      try {
+        const fd = new FormData(e.target);
+        const res = await fetch("/api/speech-translate", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          msg.textContent = data.error || "Failed";
+          msg.style.display = "flex";
+          return;
+        }
+        out.textContent = data.text || "";
+        out.style.display = "block";
+      } finally {
+        loading.hidden = true;
+        submit.disabled = false;
       }
-      out.textContent = data.text || "";
-      out.hidden = false;
     });
 
     document.getElementById("pron-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const msg = document.getElementById("pron-msg");
       const out = document.getElementById("pron-out");
-      msg.hidden = true;
-      out.hidden = true;
-      const fd = new FormData(e.target);
-      const res = await fetch("/api/pronunciation", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!data.ok) {
-        msg.textContent = data.error || "Failed";
-        msg.hidden = false;
-        return;
+      const loading = document.getElementById("pron-loading");
+      const submit = document.getElementById("pron-submit");
+      msg.style.display = "none";
+      out.style.display = "none";
+      loading.hidden = false;
+      submit.disabled = true;
+      try {
+        const fd = new FormData(e.target);
+        const res = await fetch("/api/pronunciation", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          msg.textContent = data.error || "Failed";
+          msg.style.display = "flex";
+          return;
+        }
+        out.textContent = JSON.stringify(
+          { accuracy: data.accuracy, fluency: data.fluency, completeness: data.completeness, pronunciation: data.pronunciation },
+          null,
+          2
+        );
+        out.style.display = "block";
+      } finally {
+        loading.hidden = true;
+        submit.disabled = false;
       }
-      out.textContent = JSON.stringify(
-        {
-          accuracy: data.accuracy,
-          fluency: data.fluency,
-          completeness: data.completeness,
-          pronunciation: data.pronunciation,
-        },
-        null,
-        2
-      );
-      out.hidden = false;
     });
 
     document.getElementById("dia-btn").addEventListener("click", async () => {
