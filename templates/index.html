@@ -216,11 +216,11 @@
 
     document.getElementById("tts-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const fd = new FormData(e.target);
       hideTtsAlerts();
       ttsOutput.classList.add("hidden");
       setTtsLoading(true);
       try {
-        const fd = new FormData(e.target);
         const res = await fetch("/api/tts", { method: "POST", body: fd });
         const data = await res.json();
         if (!data.ok) {

@@ -1,0 +1,10 @@
+version: "3.9"
+
+services:
+  cat-classifier:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+    restart: unless-stopped

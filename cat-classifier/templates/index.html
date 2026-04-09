@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cat-Kind Classifier</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="page">
+    <div class="card">
+      <header class="app-header">
+        <i class="fa-solid fa-cat header-icon" aria-hidden="true"></i>
+        <div>
+          <h1>Cat-Kind Classifier</h1>
+          <p class="subtitle">Upload a photo and identify the cat breed using AI</p>
+        </div>
+      </header>
+
+      <div class="upload-zone" id="drop-zone">
+        <input type="file" id="file-input" accept="image/*" hidden />
+        <div class="upload-placeholder" id="upload-placeholder">
+          <i class="fa-solid fa-cloud-arrow-up upload-icon" aria-hidden="true"></i>
+          <p class="upload-text">Drag &amp; drop an image here, or click to browse</p>
+          <p class="upload-hint">Supports JPG, PNG, WebP, BMP, GIF</p>
+        </div>
+        <img id="preview" class="preview-img hidden" alt="Preview" />
+      </div>
+
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btn-classify" disabled>
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Classify Cat
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-clear">
+          <i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear
+        </button>
+      </div>
+
+      <div id="loading" class="loading-banner" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Analyzing image&hellip;</span>
+      </div>
+
+      <div id="alert-error" class="alert alert-error"></div>
+
+      <div id="result-section" class="result-section hidden">
+        <div class="result-header" id="result-header">
+          <i class="fa-solid fa-paw" aria-hidden="true"></i>
+          <span id="result-title"></span>
+        </div>
+
+        <div class="confidence-bar-wrapper">
+          <span class="confidence-label">Confidence</span>
+          <div class="confidence-track">
+            <div class="confidence-fill" id="confidence-fill"></div>
+          </div>
+          <span class="confidence-pct" id="confidence-pct"></span>
+        </div>
+
+        <h3 class="breeds-title">Cat Breed Probabilities</h3>
+        <div id="breeds-list" class="breeds-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const preview = document.getElementById("preview");
+    const placeholder = document.getElementById("upload-placeholder");
+    const btnClassify = document.getElementById("btn-classify");
+    const btnClear = document.getElementById("btn-clear");
+    const loading = document.getElementById("loading");
+    const alertError = document.getElementById("alert-error");
+    const resultSection = document.getElementById("result-section");
+
+    let selectedFile = null;
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("drag-over");
+      const files = e.dataTransfer.files;
+      if (files.length) handleFile(files[0]);
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith("image/")) {
+        showError("Please select a valid image file.");
+        return;
+      }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        preview.src = e.target.result;
+        preview.classList.remove("hidden");
+        placeholder.classList.add("hidden");
+      };
+      reader.readAsDataURL(file);
+      btnClassify.disabled = false;
+      hideError();
+      resultSection.classList.add("hidden");
+    }
+
+    btnClear.addEventListener("click", () => {
+      selectedFile = null;
+      fileInput.value = "";
+      preview.src = "";
+      preview.classList.add("hidden");
+      placeholder.classList.remove("hidden");
+      btnClassify.disabled = true;
+      hideError();
+      resultSection.classList.add("hidden");
+    });
+
+    btnClassify.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      hideError();
+      resultSection.classList.add("hidden");
+      loading.hidden = false;
+      btnClassify.disabled = true;
+
+      const fd = new FormData();
+      fd.append("image", selectedFile);
+
+      try {
+        const res = await fetch("/api/classify", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) { showError(data.error || "Classification failed."); return; }
+        renderResult(data);
+      } catch (err) {
+        showError("Network error — is the server running?");
+      } finally {
+        loading.hidden = true;
+        btnClassify.disabled = false;
+      }
+    });
+
+    function renderResult(data) {
+      const header = document.getElementById("result-header");
+      const title = document.getElementById("result-title");
+      const fill = document.getElementById("confidence-fill");
+      const pct = document.getElementById("confidence-pct");
+      const breedsList = document.getElementById("breeds-list");
+
+      if (data.is_cat) {
+        header.className = "result-header result-cat";
+        title.textContent = data.top_prediction;
+      } else {
+        header.className = "result-header result-not-cat";
+        title.textContent = "Not a cat — " + data.top_prediction;
+      }
+
+      fill.style.width = data.confidence + "%";
+      fill.style.background = data.confidence > 60
+        ? "linear-gradient(90deg, #43a047, #66bb6a)"
+        : data.confidence > 30
+          ? "linear-gradient(90deg, #fb8c00, #ffb74d)"
+          : "linear-gradient(90deg, #e53935, #ef5350)";
+      pct.textContent = data.confidence + "%";
+
+      breedsList.innerHTML = "";
+      for (const [breed, score] of Object.entries(data.cat_breeds)) {
+        if (score < 0.01) continue;
+        const row = document.createElement("div");
+        row.className = "breed-row";
+        row.innerHTML = `
+          <span class="breed-name">${breed}</span>
+          <div class="breed-bar-track"><div class="breed-bar-fill" style="width:${Math.min(score, 100)}%"></div></div>
+          <span class="breed-score">${score}%</span>`;
+        breedsList.appendChild(row);
+      }
+      resultSection.classList.remove("hidden");
+    }
+
+    function showError(msg) { alertError.textContent = msg; alertError.classList.add("show"); }
+    function hideError() { alertError.textContent = ""; alertError.classList.remove("show"); }
+  </script>
+</body>
+</html>

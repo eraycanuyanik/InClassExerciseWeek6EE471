@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+__pycache__
+*.pyc
+venv/
+.venv/
+outputs/
+uploads/
+*.wav
+*.mp3
+.DS_Store
+README.md

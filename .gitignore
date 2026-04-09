@@ -9,3 +9,4 @@ outputs/
 *.wav
 *.mp3
 .DS_Store
+cat-classifier/uploads/
